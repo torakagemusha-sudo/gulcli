@@ -148,6 +148,32 @@ facts = load_facts(Path("examples/facts/basic_facts.json"))
 result = infer_file(Path("examples/specs/atom_role.gul.json"), facts=facts)
 ```
 
+Build a fact environment and expression tree in Python when you do not want a
+JSON file:
+
+```python
+from gulcli import Entity, PolicyExpr, and_, atom, has_attribute, has_role
+from gulcli.facts import FactEnvironment
+from gulcli.runtime_io import evaluate_expr_data
+
+facts = FactEnvironment.from_dict(
+    {
+        "roles": {"agent:alice": ["editor"]},
+        "attributes": {"resource:report-q4": {"status": "draft"}},
+    }
+)
+
+expr = and_(
+    atom(has_role(Entity("agent", "alice"), "editor")),
+    atom(has_attribute(Entity("resource", "report-q4"), "status", "draft")),
+)
+
+result = evaluate_expr_data({"expr": expr.to_dict()}, facts=facts)
+```
+
+`in_context` facts accept either `context` or `ctx` on each binding object.
+Predicate JSON emitted by `Predicate.to_dict` uses `ctx`.
+
 ---
 
 ## Spec Shape
@@ -303,20 +329,27 @@ The bridge tries the native executable first and only falls back to this Python 
 `cli_bridge.py` wraps the native `gul` executable for dataset generation and
 for `validate` / `infer` compatibility.
 
-Executable resolution order is:
+Executable resolution order (`find_gul_exe`) is:
 
 1. `gul_exe_path` argument
 2. `GUL_EXE_PATH` environment variable
-3. package-local build artifacts under `cpp/build/`
+3. package-local candidates, in order:
+   - repository-root `gul.exe` (checked-in Windows PE32+ streamer)
+   - `cpp/build/Release/gul.exe`
+   - `cpp/build/gul.exe`
+   - `cpp/build/gul`
 4. `gul` on `PATH`
 
 `cli_validate` and `cli_infer` try the native executable first. If the
-executable is missing or cannot be launched, they fall back to the Python
-runtime. A native executable that starts and exits nonzero does not trigger the
-fallback; the native result is returned.
+executable is missing or cannot be launched (`FileNotFoundError` /
+`OSError`, including Linux “Exec format error” on the Windows `gul.exe`),
+they fall back to the Python runtime. A native executable that starts and
+exits nonzero does not trigger the fallback; the native result is returned.
 
 Dataset generation helpers (`generate_dataset`, `stream_dataset`) require the
-native CLI and do not have a Python fallback.
+native CLI and do not have a Python fallback. On Linux automation, prefer a
+built `cpp/build/gul` or set `GUL_EXE_PATH` to a launchable Linux binary
+instead of relying on the checked-in Windows `gul.exe`.
 
 Additional bridge constraints:
 
@@ -324,10 +357,13 @@ Additional bridge constraints:
   `-block`, and `-seed`, and uses a `300` second subprocess timeout.
 - `stream_dataset` uses `-oneshot -T`, can pass `-n`, `-config`, and `-random`,
   but does not expose `-block` or `-seed`.
+- Neither dataset helper currently forwards native `--scenario`, `--spec`, or
+  `--stats` flags.
 - `validate` and `infer` use a `30` second timeout and fall back to
   `runtime_io` only for `FileNotFoundError` or `OSError`.
-- `find_gul_exe` checks an explicit argument, `GUL_EXE_PATH`, package-local
-  `cpp/build/` artifacts, then `gul` on `PATH`.
+- Bridge `infer` / `validate` do not currently accept a `--facts` argument;
+  use `python3 -m gulcli infer ... --facts ...` or `infer_file(..., facts=...)`
+  for atom evaluation.
 
 ---
 
@@ -356,6 +392,67 @@ Practical constraints:
 
 ---
 
+## Developer verification runbook
+
+Use this local sequence before opening or reviewing a runtime change. It mirrors
+the three GitHub Actions workflows under `.github/workflows/`.
+
+### 1. Python runtime matrix (`runtime-ci.yml`)
+
+```bash
+python3 -m pip install -e .
+python3 -m unittest discover -s tests -v
+python3 -m gulcli validate examples/specs/basic_infer.gul.json --format json
+python3 -m gulcli infer examples/specs/basic_infer.gul.json --format json --trace
+```
+
+CI runs the same commands across Python 3.10–3.13. Locally, one interpreter is
+enough for iteration; use the matrix only when touching packaging metadata or
+version-sensitive typing.
+
+### 2. Packaging smoke (`package-ci.yml`)
+
+```bash
+python3 -m pip install --upgrade build
+python3 -m build
+python3 -m venv /tmp/gulcli-venv
+/tmp/gulcli-venv/bin/pip install dist/*.whl
+/tmp/gulcli-venv/bin/python -m gulcli validate examples/specs/basic_infer.gul.json --format json
+```
+
+`schema_validate` is installed as a top-level module with the package
+(`py-modules` in `pyproject.toml`). Import it as `from schema_validate import
+load_schema, validate_against_schema` after editable or wheel install.
+
+### 3. Native parity (`cpp-runtime-ci.yml`)
+
+```bash
+cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+cmake --build cpp/build --config Release
+python3 -m unittest tests.test_native_parity tests.test_dataset_scenarios -v
+```
+
+Linux CI forces `g++-12` when the default compiler cannot link `libstdc++`.
+Without a built `cpp/build/gul`, the native parity/scenario tests skip.
+
+### Golden fixtures
+
+Byte-stable expected envelopes live in `tests/golden/`. After intentional
+output-contract changes, regenerate with the commands in
+`tests/golden/README.md`, then re-run `python3 -m unittest tests.test_golden
+tests.test_schemas -v`.
+
+Current fixtures cover:
+
+| Fixture | Command surface |
+|---------|-----------------|
+| `basic_infer.validate.json` | `validate` on `examples/specs/basic_infer.gul.json` |
+| `basic_infer.infer.json` | `infer` without trace |
+| `basic_infer.infer.trace.json` | `infer --trace` |
+| `jurisdiction_override.infer.json` | `infer` on `examples/specs/jurisdiction_override.gul.json` |
+
+---
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -366,7 +463,13 @@ Practical constraints:
 | `atom nodes are structural only...` | The spec contains executable `atom` nodes but no facts were supplied | Re-run with `--facts <path>` or call `infer_file(..., facts=load_facts(path))` |
 | Native `gul infer` errors on atom specs | No fact environment was supplied, or the binary is older than v2.2.0 | Rebuild the native CLI and pass `--facts <path>` |
 | `gul` or `wine` is missing | Native Windows streamer is not available in the current environment | Use the Python runtime for validate/infer, or install Wine / provide `GUL_EXE_PATH` for dataset generation |
+| Dataset helpers fail while `cli_validate` succeeds | `find_gul_exe` resolved the Windows root `gul.exe`, which cannot launch for generation on Linux | Build `cpp/build/gul` or set `GUL_EXE_PATH` to a Linux binary; validate/infer may still fall back to Python |
+| Unexpected native binary selected | `GUL_EXE_PATH` or root `gul.exe` takes precedence over `cpp/build/gul` | Unset `GUL_EXE_PATH`, move/rename root `gul.exe` only if intentional, or pass `gul_exe_path=` explicitly |
 | Empty `trace` in inference output | `--trace` / `include_trace=True` was not requested | Re-run inference with trace enabled |
+| Golden tests fail after a docs-only edit | Accidental runtime output change, or fixtures not regenerated | Diff against `tests/golden/`; regenerate only for intentional contract changes |
+
+`GUL_EXE_PATH` is a trusted operator input: `cli_bridge` executes that path
+without additional validation. Set it only to binaries you control.
 
 ---
 
@@ -379,5 +482,8 @@ Practical constraints:
   supplied with `--facts`.
 - `cli_bridge.generate_dataset` and `cli_bridge.stream_dataset` do not expose
   native `--scenario`, `--spec`, or `--stats` flags today.
-- `gul.exe` is a Windows binary. On Linux it requires Wine, and Wine may not be
-  installed in all automation environments.
+- Bridge `validate` / `infer` helpers do not forward `--facts`; use the package
+  CLI or `runtime_io` helpers for atom evaluation.
+- `gul.exe` is a Windows binary. On Linux it requires Wine for dataset
+  generation, and Wine may not be installed in all automation environments.
+  When the PE binary cannot launch, Python validate/infer fallback still works.
