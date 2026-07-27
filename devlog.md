@@ -1,5 +1,15 @@
 # Devlog
 
+## 2026-07-27T16:10:00Z
+
+Scheduled engineering documentation automation. Corrected `find_gul_exe`
+resolution docs (root `gul.exe` before `cpp/build/`), fixed the stale AGENTS
+claim that atom evaluation required Python-only `--facts`, and added a
+developer verification runbook covering the three CI workflows, golden
+fixtures, `schema_validate`, Expr DSL + `FactEnvironment` programmatic usage,
+and Linux pitfalls around the Windows root binary / `GUL_EXE_PATH` trust
+boundary.
+
 ## 2026-07-07T08:37:54Z
 
 Reviewed merged PR #21 and extended the Linear-ready project backfill because Linear access was still unavailable in the automation environment. Added the PR #21 project update payload to `docs/PROJECT_UPDATES.md` and refreshed README pointers so the related Linear project can be created or updated from the repo ledger.

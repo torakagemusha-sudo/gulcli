@@ -37,6 +37,12 @@ bash cpp/scripts/build-gul-exe.sh
 
 Writes a portable `gul.exe` to the repository root (static libgcc/libstdc++).
 
+`cli_bridge.find_gul_exe` prefers that root `gul.exe` before `cpp/build/`
+artifacts. On Linux, the PE binary usually cannot launch: Python
+`validate`/`infer` fall back to the reference runtime, while dataset helpers
+still need Wine or a locally built `cpp/build/gul`. Override with
+`GUL_EXE_PATH` when needed.
+
 ## Usage
 
 Current boundary: dataset streaming and file-backed `validate` / `infer` are

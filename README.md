@@ -440,6 +440,7 @@ This relationship is architectural context; the core `gulcli` package remains lo
 | `facts.py` | Fact-environment bindings for runtime predicates |
 | `runtime_io.py` | JSON validation, normalization, hashing, inference, and CLI entry logic |
 | `cli_bridge.py` | Native process discovery and Python/native boundary |
+| `schema_validate.py` | Stdlib-only schema helper used by CI and golden contract tests |
 | `schemas/` | Versioned validation and inference output contracts |
 | `examples/` | Executable specifications, fact environments, and usage examples |
 | `cpp/` | Native C++17 implementation and dataset streamer |
@@ -463,7 +464,16 @@ python -m gulcli validate examples/specs/basic_infer.gul.json --format json
 python -m gulcli infer examples/specs/basic_infer.gul.json --format json --trace
 ```
 
-The GitHub runtime workflow exercises Python 3.10, 3.11, 3.12, and 3.13.
+CI workflows:
+
+| Workflow | Covers |
+|---|---|
+| `runtime-ci.yml` | Python 3.10–3.13 unit tests and README smoke commands |
+| `package-ci.yml` | sdist/wheel build and clean-venv install smoke |
+| `cpp-runtime-ci.yml` | Native Linux build + parity/scenario tests; Windows build smoke |
+
+For the full local sequence, golden fixture regeneration, and `schema_validate`
+usage, see the [developer verification runbook](docs/runtime_usage.md#developer-verification-runbook).
 
 Formal invariants enforced by the implementation include:
 
