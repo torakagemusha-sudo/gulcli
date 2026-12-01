@@ -1,6 +1,6 @@
 # GUL: Governed Uncertainty Logic
 
-**Deterministic policy reasoning for systems where "allow or deny" is not enough.**
+**Torafirma Systems: Deterministic policy reasoning for systems where "allow or deny" is not enough.**
 
 GUL is an executable policy engine and formal decision framework for AI systems, authorization layers, workflow engines, and governed automation.
 
@@ -412,15 +412,14 @@ The repository intentionally distinguishes implemented behavior from architectur
 | Python fallback for native dataset generation | Not currently implemented |
 | Temporal operators | Structural/approximate semantics in the current runtime |
 | Full external proof-assistant equivalence | Not claimed by this repository |
-| TFIR and Helmsdeep runtime integration | Ecosystem direction; not a dependency of the standalone package |
 
 For exact operational constraints, use the [runtime usage guide](docs/runtime_usage.md).
 
 ---
 
-## ToraFirma ecosystem position
+## Torafirma Systems Ecosystem Position
 
-GUL is independently usable. Within the broader ToraFirma architecture, its intended role is policy evaluation rather than ownership of the canonical object model.
+GUL is independently usable. Within the broader Torafirma Systems architecture, its intended role is policy evaluation rather than ownership of the canonical object model.
 
 ```text
 TFIR action / policy / state objects
