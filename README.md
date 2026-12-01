@@ -1,15 +1,15 @@
-# GUL — Governed Uncertainty Logic
+# GUL: Governed Uncertainty Logic
 
-**Deterministic policy reasoning for systems where “allow or deny” is not enough.**
+**Deterministic policy reasoning for systems where "allow or deny" is not enough.**
 
 GUL is an executable policy engine and formal decision framework for AI systems, authorization layers, workflow engines, and governed automation.
 
 Instead of forcing every evaluation into a binary answer, GUL returns one of four explicit outcomes:
 
-- `permit` — the action is authorized;
-- `deny` — the action is blocked;
-- `defer` — the available evidence is insufficient and the decision must escalate;
-- `abstain` — the policy is outside its jurisdiction and has no authority to decide.
+- `permit`: the action is authorized
+- `deny`: the action is blocked
+- `defer`: the available evidence is insufficient and the decision must escalate
+- `abstain`: the policy is outside its jurisdiction and has no authority to decide
 
 Every decision can carry bounded confidence, evidence, jurisdiction context, and an inference trace. This preserves distinctions that binary policy systems often push into application-specific error handling.
 
@@ -25,6 +25,21 @@ GUL v2.2.0 currently provides:
 
 The core Python package requires Python 3.10 or later and has no mandatory runtime dependencies.
 
+- [Why GUL exists](#why-gul-exists)
+- [60-second start](#60-second-start)
+- [Python API](#python-api)
+- [Core model](#core-model)
+- [Runtime architecture](#runtime-architecture)
+- [Executable policy specifications](#executable-policy-specifications)
+- [Native C++ CLI](#native-c-cli)
+- [Capability boundaries](#capability-boundaries)
+- [ToraFirma ecosystem position](#torafirma-ecosystem-position)
+- [Package map](#package-map)
+- [Development and verification](#development-and-verification)
+- [Documentation](#documentation)
+- [Project status](#project-status)
+- [License](#license)
+
 ---
 
 ## Why GUL exists
@@ -34,7 +49,7 @@ Many consequential systems cannot honestly answer every question with only `true
 A request may be:
 
 - valid but insufficiently supported;
-- outside the evaluating policy’s authority;
+- outside the evaluating policy's authority;
 - supported by conflicting evidence;
 - locally authorized but globally constrained;
 - conditionally permitted at one confidence threshold and deferred at another.
@@ -61,7 +76,7 @@ GUL is not intended to replace every authorization language. It is most useful w
 
 ## 60-second start
 
-Clone the repository and install the package in editable mode:
+Clone the repository and install the package in editable mode (inside a virtual environment; on externally managed Pythons, plain `pip install` is refused):
 
 ```bash
 git clone https://github.com/torakagemusha-sudo/gulcli.git
@@ -176,8 +191,8 @@ Key semantics:
 - `DENY` dominates conjunction.
 - `PERMIT` dominates disjunction.
 - `DEFER` preserves unresolved uncertainty.
-- `ABSTAIN` acts as “no opinion” rather than a negative judgment.
-- inversion swaps `permit` and `deny` while preserving `defer` and `abstain`.
+- `ABSTAIN` acts as "no opinion" rather than a negative judgment.
+- `not_` (inversion) swaps `permit` and `deny` while preserving `defer` and `abstain`.
 
 ### Confidence algebra
 
@@ -440,6 +455,9 @@ This relationship is architectural context; the core `gulcli` package remains lo
 | `facts.py` | Fact-environment bindings for runtime predicates |
 | `runtime_io.py` | JSON validation, normalization, hashing, inference, and CLI entry logic |
 | `cli_bridge.py` | Native process discovery and Python/native boundary |
+| `compiler.py` | Compiles policy expressions to geodesic_ai constraints |
+| `integration.py` | Adapters for integrating GUL with geodesic_ai components |
+| `schema_validate.py` | Minimal JSON schema checks without external dependencies |
 | `schemas/` | Versioned validation and inference output contracts |
 | `examples/` | Executable specifications, fact environments, and usage examples |
 | `cpp/` | Native C++17 implementation and dataset streamer |
@@ -462,8 +480,6 @@ Smoke-test the executable Python boundary:
 python -m gulcli validate examples/specs/basic_infer.gul.json --format json
 python -m gulcli infer examples/specs/basic_infer.gul.json --format json --trace
 ```
-
-The GitHub runtime workflow exercises Python 3.10, 3.11, 3.12, and 3.13.
 
 Formal invariants enforced by the implementation include:
 
